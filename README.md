@@ -1,7 +1,7 @@
 # Xray-core Dockerfile
 Because original official image uses `gcr.io/distroless/static:nonroot` it is hard to modify it, so this image is building `xray-core` in `ubuntu:22.04` image.
 
-Github workflow builds all images according to the version of xray-core
+Github workflow builds all images according to the version of xray-core.
 ## Usage
 Dockerfile:
 ```Dockerfile
@@ -35,3 +35,5 @@ docker run -d -p <host_port>:<container_port> <username>/<reponame>:<tag>
 docker login
 docker push <username>/<reponame>:<tag>
 ```
+## V2ray-plugin
+Image with V2ray-plugin is `ghcr.io/denisalik/xray-core-docker:<tag>-v2ray`.
