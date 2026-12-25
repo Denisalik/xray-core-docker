@@ -39,7 +39,7 @@ docker push <username>/<reponame>:<tag>
 Image with V2ray-plugin is `ghcr.io/denisalik/xray-core-docker:<tag>-v2ray`.
 
 ## Fork Fix
-Official image doesn't support all features, this fork is fixed some of them, look at `Fork features` to see all fixes.
+Official image doesn't support all features, this fork is fixed some of them, look at `Fork features` to see all fixes. Set `fork-fix` to true to set it.
 
 Fork: `https://github.com/Jolymmiles/Xray-core`
 

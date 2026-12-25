@@ -15,6 +15,10 @@ on:
         description: "Set to latest"
         type: boolean
         default: false
+      fork-fix:
+        description: "Set to fork fix instead of official image"
+        type: boolean
+        default: false
 
 jobs:
   build-and-push:
@@ -62,6 +66,14 @@ jobs:
           echo "IMAGE_TAG_V2RAY=$IMAGE_TAG_V2RAY" >>${GITHUB_ENV}
           echo "IMAGE_TAG_FIX=$IMAGE_TAG_FIX" >>${GITHUB_ENV}
 
+          FORK_FIX=false
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" && "${{ github.event.inputs.fork-fix }}" == "true" ]]; then
+            FORK_FIX=true
+          fi
+          
+          echo "Fork fix: '$FORK_FIX'."
+          echo "FORK_FIX=$FORK_FIX" >>${GITHUB_ENV}
+
           LATEST=false
           if [[ "${{ github.event_name }}" == "release" && "${{ github.event.release.prerelease }}" == "false" ]] || [[ "${{ github.event_name }}" == "workflow_dispatch" && "${{ github.event.inputs.latest }}" == "true" ]]; then
             LATEST=true
@@ -96,6 +108,7 @@ jobs:
 
       - name: Build Docker image (main architectures)
         id: build_main_arches
+        if: env.FORK_FIX == 'false'
         uses: docker/build-push-action@v7
         with:
           context: .
@@ -111,6 +124,7 @@ jobs:
       
       - name: Build Docker v2ray image (main architectures)
         id: build_main_arches_v2ray
+        if: env.FORK_FIX == 'false'
         uses: docker/build-push-action@v7
         with:
           context: ./v2ray-plugin/
@@ -126,6 +140,7 @@ jobs:
 
       - name: Build Docker fork fix image (main architectures)
         id: build_main_arches_fix
+        if: env.FORK_FIX == 'true'
         uses: docker/build-push-action@v7
         with:
           context: ./fork-fix/
@@ -141,46 +156,54 @@ jobs:
 
       - name: Create manifest list and push
         run: |
-          echo "Creating multi-arch manifest with tag: '${{ env.FULL_IMAGE_NAME }}:${{ env.IMAGE_TAG }}'."
-          docker buildx imagetools create \
-            --tag ${{ env.FULL_IMAGE_NAME }}:${{ env.IMAGE_TAG }} \
-            ${{ env.FULL_IMAGE_NAME }}@${{ steps.build_main_arches.outputs.digest }}
+          if [[ "${{ env.FORK_FIX }}" == "false" ]]; then
+            echo "Creating multi-arch manifest with tag: '${{ env.FULL_IMAGE_NAME }}:${{ env.IMAGE_TAG }}'."
+            docker buildx imagetools create \
+              --tag ${{ env.FULL_IMAGE_NAME }}:${{ env.IMAGE_TAG }} \
+              ${{ env.FULL_IMAGE_NAME }}@${{ steps.build_main_arches.outputs.digest }}
+          fi
 
-          if [[ "${{ env.LATEST }}" == "true" ]]; then
+          if [[ "${{ env.FORK_FIX }}" == "false" && "${{ env.LATEST }}" == "true" ]]; then
             echo "Adding 'latest' tag to manifest: '${{ env.FULL_IMAGE_NAME }}:latest'."
             docker buildx imagetools create \
             --tag ${{ env.FULL_IMAGE_NAME }}:latest \
             ${{ env.FULL_IMAGE_NAME }}:${{ env.IMAGE_TAG }}
           fi
 
-          if [[ "${{ env.NEWEST }}" == "true" ]]; then
+          if [[ "${{ env.FORK_FIX }}" == "false" && "${{ env.NEWEST }}" == "true" ]]; then
             echo "Adding 'pre-release' tag to manifest: '${{ env.FULL_IMAGE_NAME }}:pre-release'."
             docker buildx imagetools create \
             --tag ${{ env.FULL_IMAGE_NAME }}:pre-release \
             ${{ env.FULL_IMAGE_NAME }}:${{ env.IMAGE_TAG }}
           fi
 
-          echo "Creating multi-arch v2ray manifest with tag: '${{ env.FULL_IMAGE_NAME }}:${{ env.IMAGE_TAG_V2RAY }}'."
-          docker buildx imagetools create \
-            --tag ${{ env.FULL_IMAGE_NAME }}:${{ env.IMAGE_TAG_V2RAY }} \
-            ${{ env.FULL_IMAGE_NAME }}@${{ steps.build_main_arches_v2ray.outputs.digest }}
+          if [[ "${{ env.FORK_FIX }}" == "false" ]]; then
+            echo "Creating multi-arch v2ray manifest with tag: '${{ env.FULL_IMAGE_NAME }}:${{ env.IMAGE_TAG_V2RAY }}'."
+            docker buildx imagetools create \
+              --tag ${{ env.FULL_IMAGE_NAME }}:${{ env.IMAGE_TAG_V2RAY }} \
+              ${{ env.FULL_IMAGE_NAME }}@${{ steps.build_main_arches_v2ray.outputs.digest }}
+          fi
           
-          echo "Creating multi-arch fork fix manifest with tag: '${{ env.FULL_IMAGE_NAME }}:${{ env.IMAGE_TAG_FIX }}'."
-          docker buildx imagetools create \
-            --tag ${{ env.FULL_IMAGE_NAME }}:${{ env.IMAGE_TAG_FIX }} \
-            ${{ env.FULL_IMAGE_NAME }}@${{ steps.build_main_arches_fix.outputs.digest }}
+          if [[ "${{ env.FORK_FIX }}" == "true" ]]; then
+            echo "Creating multi-arch fork fix manifest with tag: '${{ env.FULL_IMAGE_NAME }}:${{ env.IMAGE_TAG_FIX }}'."
+            docker buildx imagetools create \
+              --tag ${{ env.FULL_IMAGE_NAME }}:${{ env.IMAGE_TAG_FIX }} \
+              ${{ env.FULL_IMAGE_NAME }}@${{ steps.build_main_arches_fix.outputs.digest }}
+          fi
 
       - name: Inspect image
         run: |
-          docker buildx imagetools inspect ${{ env.FULL_IMAGE_NAME }}:${{ env.IMAGE_TAG }}
+          if [[ "${{ env.FORK_FIX }}" == "false" ]]; then
+            docker buildx imagetools inspect ${{ env.FULL_IMAGE_NAME }}:${{ env.IMAGE_TAG }}
+            docker buildx imagetools inspect ${{ env.FULL_IMAGE_NAME }}:${{ env.IMAGE_TAG_V2RAY }}
+          else
+            docker buildx imagetools inspect ${{ env.FULL_IMAGE_NAME }}:${{ env.IMAGE_TAG_FIX }}
+          fi
 
-          if [[ "${{ env.LATEST }}" == "true" ]]; then
+          if [[ "${{ env.FORK_FIX }}" == "false" && "${{ env.LATEST }}" == "true" ]]; then
             docker buildx imagetools inspect ${{ env.FULL_IMAGE_NAME }}:latest
           fi
 
-          if [[ "${{ env.NEWEST }}" == "true" ]]; then
+          if [[ "${{ env.FORK_FIX }}" == "false" && "${{ env.NEWEST }}" == "true" ]]; then
             docker buildx imagetools inspect ${{ env.FULL_IMAGE_NAME }}:pre-release
           fi
-
-          docker buildx imagetools inspect ${{ env.FULL_IMAGE_NAME }}:${{ env.IMAGE_TAG_V2RAY }}
-          docker buildx imagetools inspect ${{ env.FULL_IMAGE_NAME }}:${{ env.IMAGE_TAG_FIX }}
