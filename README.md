@@ -5,13 +5,13 @@ Github workflow builds all images according to the version of xray-core.
 ## Usage
 Dockerfile:
 ```Dockerfile
-FROM ghcr.io/denisalik/xray-core-docker:26.11.9 AS base
+FROM ghcr.io/denisalik/xray-core-docker:26.11.10 AS base
 ```
 docker-compose.yml:
 ```yaml
 services:
   xray:
-    image: ghcr.io/denisalik/xray-core-docker:26.11.9
+    image: ghcr.io/denisalik/xray-core-docker:26.11.10
     restart: unless-stopped
     network_mode: host
     volumes:
@@ -37,3 +37,10 @@ docker push <username>/<reponame>:<tag>
 ```
 ## V2ray-plugin
 Image with V2ray-plugin is `ghcr.io/denisalik/xray-core-docker:<tag>-v2ray`.
+
+## Fork Fix
+Official image doesn't support all features, this fork is fixed some of them, look at `Fork features` to see all fixes.
+
+Fork: `https://github.com/Jolymmiles/Xray-core`
+
+Image with fix is `ghcr.io/denisalik/xray-core-docker:<tag>-fix`.
