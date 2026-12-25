@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:latest
-FROM ghcr.io/xtls/xray-core:26.11.10 AS build
+FROM ghcr.io/xtls/xray-core:26.11.9 AS build
 # Build final image
 FROM ubuntu:22.04
 
