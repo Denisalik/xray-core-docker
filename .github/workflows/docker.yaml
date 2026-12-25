@@ -53,11 +53,14 @@ jobs:
             IMAGE_TAG="$SOURCE_TAG"
           fi
           IMAGE_TAG_V2RAY="${IMAGE_TAG}-v2ray"
+          IMAGE_TAG_FIX="${IMAGE_TAG}-fix"
 
           echo "Docker image tag: '$IMAGE_TAG'."
           echo "Docker v2ray image tag: '$IMAGE_TAG_V2RAY'."
+          echo "Docker fork fix image tag: '$IMAGE_TAG_FIX'."
           echo "IMAGE_TAG=$IMAGE_TAG" >>${GITHUB_ENV}
           echo "IMAGE_TAG_V2RAY=$IMAGE_TAG_V2RAY" >>${GITHUB_ENV}
+          echo "IMAGE_TAG_FIX=$IMAGE_TAG_FIX" >>${GITHUB_ENV}
 
           LATEST=false
           if [[ "${{ github.event_name }}" == "release" && "${{ github.event.release.prerelease }}" == "false" ]] || [[ "${{ github.event_name }}" == "workflow_dispatch" && "${{ github.event.inputs.latest }}" == "true" ]]; then
@@ -121,6 +124,21 @@ jobs:
           provenance: false
           outputs: type=image,name=${{ env.FULL_IMAGE_NAME }},push-by-digest=true,name-canonical=true,push=true
 
+      - name: Build Docker fork fix image (main architectures)
+        id: build_main_arches_fix
+        uses: docker/build-push-action@v7
+        with:
+          context: ./fork-fix/
+          file: Dockerfile
+          platforms: |
+            linux/amd64
+            linux/arm/v7
+            linux/arm64/v8
+            linux/ppc64le
+            linux/s390x
+          provenance: false
+          outputs: type=image,name=${{ env.FULL_IMAGE_NAME }},push-by-digest=true,name-canonical=true,push=true
+
       - name: Create manifest list and push
         run: |
           echo "Creating multi-arch manifest with tag: '${{ env.FULL_IMAGE_NAME }}:${{ env.IMAGE_TAG }}'."
@@ -146,6 +164,11 @@ jobs:
           docker buildx imagetools create \
             --tag ${{ env.FULL_IMAGE_NAME }}:${{ env.IMAGE_TAG_V2RAY }} \
             ${{ env.FULL_IMAGE_NAME }}@${{ steps.build_main_arches_v2ray.outputs.digest }}
+          
+          echo "Creating multi-arch fork fix manifest with tag: '${{ env.FULL_IMAGE_NAME }}:${{ env.IMAGE_TAG_FIX }}'."
+          docker buildx imagetools create \
+            --tag ${{ env.FULL_IMAGE_NAME }}:${{ env.IMAGE_TAG_FIX }} \
+            ${{ env.FULL_IMAGE_NAME }}@${{ steps.build_main_arches_fix.outputs.digest }}
 
       - name: Inspect image
         run: |
@@ -160,3 +183,4 @@ jobs:
           fi
 
           docker buildx imagetools inspect ${{ env.FULL_IMAGE_NAME }}:${{ env.IMAGE_TAG_V2RAY }}
+          docker buildx imagetools inspect ${{ env.FULL_IMAGE_NAME }}:${{ env.IMAGE_TAG_FIX }}
